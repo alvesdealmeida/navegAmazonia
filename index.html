@@ -1,0 +1,266 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Missão Amazônia: Pro Trainer</title>
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background: #050a14; font-family: 'Segoe UI', sans-serif; user-select: none; }
+        
+        #game-container { 
+            position: relative; 
+            width: 100vw; 
+            height: 100vh; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+        }
+
+        canvas { 
+            background: linear-gradient(to bottom, #134e5e, #1a2a6c); 
+            max-width: 100%; 
+            max-height: 100%; 
+            display: block; 
+            border-left: 2px solid #00f2fe;
+            border-right: 2px solid #00f2fe;
+        }
+        
+        /* PAINEL DE CONTROLE (Original Robusto) */
+        #ui-panel {
+            position: absolute; top: 15px; left: 15px; background: rgba(0, 20, 40, 0.95);
+            color: #00f2fe; padding: 15px; border-radius: 12px; width: 240px; z-index: 100;
+            border: 2px solid #00f2fe; transition: all 0.3s ease;
+        }
+
+        /* Classe para ocultar o conteúdo mantendo apenas o topo */
+        #ui-panel.minimized { height: 35px; overflow: hidden; opacity: 0.8; width: 180px; }
+        
+        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: bold; }
+        .toggle-btn { background: #00f2fe; color: #050a14; border: none; border-radius: 4px; cursor: pointer; padding: 2px 8px; font-size: 14px; }
+
+        .status-box { background: rgba(0,0,0,0.4); padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 13px; border-left: 4px solid #71b280; color: #fff; }
+        
+        .control-group { margin-bottom: 12px; }
+        .control-group label { display: block; font-size: 11px; margin-bottom: 4px; color: #aaa; text-transform: uppercase; }
+        
+        .input-row { display: flex; justify-content: space-between; align-items: center; background: #050a14; border-radius: 6px; padding: 4px; border: 1px solid #71b280; }
+        .input-row input { width: 70px; text-align: center; background: none; border: none; color: #00f2fe; font-size: 18px; font-weight: bold; }
+        .adj { background: #134e5e; color: white; border: none; width: 32px; height: 32px; border-radius: 4px; cursor: pointer; font-size: 18px; }
+        
+        .btn-grid { display: grid; grid-template-areas: "PF PF" "PE PD" "PT PT"; gap: 8px; }
+        .btn-cmd { padding: 12px; border: none; border-radius: 6px; color: white; font-weight: bold; cursor: pointer; font-size: 13px; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+        #PF { grid-area: PF; background: #2ecc71; }
+        #PT { grid-area: PT; background: #e67e22; }
+        #PE, #PD { background: #3498db; }
+        
+        .footer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; border-top: 1px solid #1a2a6c; pt: 10px; }
+        .special-btn { padding: 8px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; color: white; font-size: 11px; margin-top: 10px; }
+
+        /* PAINEL DE AJUDA (Direito) */
+        #help-trigger {
+            position: absolute; top: 15px; right: 15px; 
+            width: 45px; height: 45px; background: #00f2fe; 
+            color: #050a14; border-radius: 50%; display: flex; 
+            justify-content: center; align-items: center; 
+            font-size: 24px; font-weight: bold; cursor: help; 
+            box-shadow: 0 0 10px #00f2fe; z-index: 100;
+        }
+
+        #help-content {
+            position: absolute; top: 70px; right: 15px; 
+            background: rgba(0, 15, 30, 0.95); color: white; 
+            padding: 15px; border-radius: 10px; width: 250px; 
+            border: 1px solid #00f2fe; display: none; z-index: 100;
+            pointer-events: none;
+        }
+        #help-trigger:hover + #help-content { display: block; }
+        .help-item { margin-bottom: 8px; font-size: 12px; display: flex; align-items: center; gap: 10px; }
+        .shape-icon { width: 14px; height: 14px; border: 1px solid white; }
+
+        @media (max-width: 600px) {
+            #ui-panel {
+                width: 180px; /* Reduz o painel em celulares estreitos */
+                transform: scale(0.9); /* Encolhe levemente os botões */
+                left: 5px; top: 5px;
+           }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <!-- MENU DE CONTROLES -->
+    <div id="ui-panel">
+        <div class="header-row">
+            <span id="lvl-display" style="letter-spacing: 1px;">NÍVEL 1</span>
+            <button class="toggle-btn" onclick="document.getElementById('ui-panel').classList.toggle('minimized')">👁️ OCULTAR</button>
+        </div>
+        
+        <div class="status-box" id="status">⚓ Destino: Ribeirinhos</div>
+        
+        <div class="control-group">
+            <label>Tempo Motor (ms)</label>
+            <div class="input-row">
+                <button class="adj" onclick="adj('t',-500)">-</button>
+                <input type="number" id="t-val" value="1500" readonly>
+                <button class="adj" onclick="adj('t',500)">+</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Ângulo Leme (°)</label>
+            <div class="input-row">
+                <button class="adj" onclick="adj('a',-15)">-</button>
+                <input type="number" id="a-val" value="30" readonly>
+                <button class="adj" onclick="adj('a',15)">+</button>
+            </div>
+        </div>
+
+        <div class="btn-grid">
+            <button class="btn-cmd" id="PF" onclick="exec('PF')">AVANÇAR (PF)</button>
+            <button class="btn-cmd" id="PE" onclick="exec('PE')">ESQUERDA (PE)</button>
+            <button class="btn-cmd" id="PD" onclick="exec('PD')">DIREITA (PD)</button>
+            <button class="btn-cmd" id="PT" onclick="exec('PT')">RÉ (PT)</button>
+        </div>
+
+        <div class="footer-btns">
+            <button class="special-btn" style="background:#e74c3c" onclick="resetGame()">RECOMEÇAR</button>
+            <button class="special-btn" style="background:#9b59b6" onclick="nextLevel()">PRÓX. NÍVEL</button>
+        </div>
+    </div>
+
+    <!-- AJUDA LADO DIREITO -->
+    <div id="help-trigger">?</div>
+    <div id="help-content">
+        <h4 style="color:#00f2fe; margin: 0 0 10px 0;">Ordem da Missão</h4>
+        <div class="help-item"><div class="shape-icon" style="border-radius:50%; background:#f1c40f"></div> 1. Ribeirinhos</div>
+        <div class="help-item"><div class="shape-icon" style="transform:rotate(45deg); background:#2ecc71"></div> 2. Pesca</div>
+        <div class="help-item"><div class="shape-icon" style="background:#e74c3c"></div> 3. Aldeia</div>
+        <div class="help-item"><div class="shape-icon" style="width:0; height:0; border-left:7px solid transparent; border-right:7px solid transparent; border-bottom:14px solid #3498db; border-top:none; background:none;"></div> 4. Igapó</div>
+        <div class="help-item"><div class="shape-icon" style="width:18px; background:#9b59b6"></div> 5. Cidade</div>
+        <p style="font-size:11px; color:#aaa; border-top: 1px solid #333; padding-top: 8px;">Dica: Ajuste o tempo e o ângulo antes de cada manobra!</p>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusTxt = document.getElementById('status');
+    const lvlTxt = document.getElementById('lvl-display');
+
+    canvas.width = 1000; 
+    canvas.height = 800;
+
+    const SEQUENCIA = [
+        { x: 150, y: 150, size: 60, cor: '#f1c40f', forma: 'circulo', nome: "Ribeirinhos" },
+        { x: 500, y: 350, size: 80, cor: '#2ecc71', forma: 'losango', nome: "Pesca" },
+        { x: 850, y: 150, size: 70, cor: '#e74c3c', forma: 'quadrado', nome: "Aldeia" },
+        { x: 850, y: 650, size: 75, cor: '#3498db', forma: 'triangulo', nome: "Igapó" },
+        { x: 150, y: 650, size: 80, cor: '#9b59b6', forma: 'retangulo', nome: "Cidade" }
+    ];
+
+    let etapa = 0;
+    let nivel = 1;
+    let barco = { x: 500, y: 700, ang: -Math.PI/2, v: 0, moving: false };
+    let obstaculos = [];
+
+    function initLevel() {
+        etapa = 0;
+        barco.x = 500; barco.y = 750; barco.ang = -Math.PI/2;
+        lvlTxt.innerText = "NÍVEL " + nivel;
+        obstaculos = [];
+        let qtd = nivel * 5;
+        for(let i=0; i < qtd; i++) {
+            obstaculos.push({
+                x: 100 + Math.random() * 800,
+                y: 100 + Math.random() * 500,
+                w: 40 + Math.random() * 70,
+                h: 12,
+                vx: nivel === 3 ? (Math.random() - 0.5) * 2.5 : 0
+            });
+        }
+    }
+
+    function adj(p, v) {
+        let el = document.getElementById(p + '-val');
+        let n = parseInt(el.value) + v;
+        if(p==='t') n = Math.max(500, Math.min(5000, n));
+        el.value = n;
+    }
+
+    function resetGame() { nivel = 1; initLevel(); statusTxt.innerText = "⚓ Destino: Ribeirinhos"; }
+    function nextLevel() { nivel = nivel < 3 ? nivel + 1 : 1; initLevel(); }
+
+    function exec(tipo) {
+        if(barco.moving) return;
+        const ms = parseInt(document.getElementById('t-val').value);
+        const deg = parseInt(document.getElementById('a-val').value) * (Math.PI/180);
+        barco.moving = true;
+        
+        if(tipo === 'PE') barco.ang -= deg;
+        if(tipo === 'PD') barco.ang += deg;
+        if(tipo === 'PF' || tipo === 'PT') {
+            barco.v = (tipo === 'PF') ? 3.5 : -1.5;
+            setTimeout(() => { barco.v = 0; barco.moving = false; checkGoal(); }, ms);
+        } else { setTimeout(() => { barco.moving = false; }, 200); }
+    }
+
+    function checkGoal() {
+        let alvo = SEQUENCIA[etapa];
+        if(Math.hypot(barco.x - alvo.x, barco.y - alvo.y) < alvo.size) {
+            etapa++;
+            if(etapa >= SEQUENCIA.length) statusTxt.innerText = "🏆 MISSÃO CONCLUÍDA!";
+            else statusTxt.innerText = "⚓ Próximo: " + SEQUENCIA[etapa].nome;
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0,0,1000,800);
+        
+        // Desenha Sequência
+        SEQUENCIA.forEach((p, i) => {
+            ctx.beginPath();
+            if(p.forma === 'circulo') ctx.arc(p.x, p.y, p.size/2, 0, Math.PI*2);
+            else if(p.forma === 'quadrado') ctx.rect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+            else if(p.forma === 'losango') { ctx.moveTo(p.x, p.y-p.size/2); ctx.lineTo(p.x+p.size/2, p.y); ctx.lineTo(p.x, p.y+p.size/2); ctx.lineTo(p.x-p.size/2, p.y); }
+            else if(p.forma === 'triangulo') { ctx.moveTo(p.x, p.y-p.size/2); ctx.lineTo(p.x+p.size/2, p.y+p.size/2); ctx.lineTo(p.x-p.size/2, p.y+p.size/2); }
+            else ctx.rect(p.x-p.size, p.y-p.size/2, p.size*2, p.size);
+            ctx.closePath();
+            ctx.fillStyle = p.cor;
+            ctx.globalAlpha = (i === etapa) ? 0.7 : 0.1;
+            ctx.fill();
+            if(i === etapa) { ctx.strokeStyle = "white"; ctx.lineWidth = 2; ctx.stroke(); }
+        });
+
+        // Obstáculos
+        ctx.fillStyle = "#5d4037"; ctx.globalAlpha = 1;
+        obstaculos.forEach(ob => {
+            ob.x += ob.vx;
+            if(ob.x > 900 || ob.x < 50) ob.vx *= -1;
+            ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+            if(barco.x > ob.x && barco.x < ob.x+ob.w && barco.y > ob.y && barco.y < ob.y+ob.h) {
+                barco.v = 0; barco.moving = false; barco.x = 500; barco.y = 750;
+                statusTxt.innerText = "💥 BATEU!";
+            }
+        });
+
+        // Barco (Maior)
+        barco.x += Math.cos(barco.ang) * barco.v;
+        barco.y += Math.sin(barco.ang) * barco.v;
+        ctx.save();
+        ctx.translate(barco.x, barco.y); ctx.rotate(barco.ang);
+        ctx.fillStyle = "#ecf0f1";
+        ctx.beginPath(); ctx.moveTo(40,0); ctx.lineTo(-20,-18); ctx.lineTo(-20,18); ctx.fill();
+        ctx.fillStyle = "#3498db"; ctx.fillRect(-10,-8,15,16);
+        ctx.restore();
+
+        requestAnimationFrame(draw);
+    }
+
+    initLevel();
+    draw();
+</script>
+</body>
+</html>
